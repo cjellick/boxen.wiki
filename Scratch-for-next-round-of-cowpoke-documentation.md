@@ -1,13 +1,56 @@
-Goals:
-1. Gain an understanding of Rancher's core Resource and process concepts.
+## Goals:
+1. Gain an understanding of Rancher's core Resource and Process concepts.
 2. Gain an understanding of Rancher's distributed microservice architecture.
 
-Objectives:
+## Objectives:
+1. Explore Rancher's API. 
 1. Modify an existing resource.
-2. Create a new resource.
-3. Add a new, custom process handler to a resource.
-4. Interact with a resource in an existing agent.
-5. Create an external event handler for a resource.
+1. Create a new resource.
+1. Add a new, custom process handler to a resource.
+1. Interact with a resource in an existing agent.
+1. Create an external event handler for a resource.
 
-Pre-requisites:
-You've setup rancher accoridng to cowpoke (link). We're going to be modifying the source code in a number of projects and running it.
+## Pre-requisites:
+You've setup rancher according to cowpoke (link). We're going to be modifying the source code in a number of projects and running it.
+
+## Explore Rancher's API.
+Navigate to [http://localhost:8080/v1](http://localhost:8080/v1)
+
+Everything in Rancher is a resource in this REST API. Even most of the metadata about resources is represented as resources in the API. The motivation is for the API to be completely consistent, discoverable and self-documenting.
+
+To illustrate this point, consider the fact that when you hit the API in a browser, you are actually interacting with a javascript/html wrapper around the API. This wrapper is a generic client capable of presenting all of the Rancher API because of the consistency and discoverability of the API.
+
+https://github.com/rancherio/api-spec
+
+
+## Modify an existing resource.
+The cattle resource framework gives you several ways to extend resources. Let's walk through some of them.
+
+### Adding a new property
+Follow these steps to add the property ```myFoo``` to the [container](http://localhost:8080/v1/containers) resource:
+
+1. In Eclipse, open up container.json ($CATTLE_HOME/cattle-resources/content/schema/base/container.json)
+1. Find a simple string property defined and copy and paste it to the bottom. ```cpuSet``` is a nice simple one. Modify the bit you just copy and pasted so that you have something that looks like:
+  
+  ```
+  "myFoo": {
+    "type": "string",
+    "nullable": true
+  }
+  ```
+1. Open ```admin-auth.json``` and ```user-auth.json``` and add c(reate) r(read) u(pdate) permissions for this new property. Should end up adding a line like this: 
+  ```
+  "container.myFoo" : "cru",
+  ```
+1. Restart the cattle server in eclipse.
+
+**Boom.** *That's it.* The container resource now has a new field called myFoo. You can prove it by going to [http://localhost:8080/v1/containers](http://localhost:8080/v1/containers) and clicking the create button. myFoo will show up in the create dialog and if you assign it a value, that value will be persisted. 
+
+Try it. The minimal fields you need to spin up a container are just name and imageID. Once you've successfully create the container the via the API, click the *Follow Self Link* button at the bottom of the create dialog box so that we can explore what just happened a little bit further.
+
+If you search for myFoo, you should notice that myFoo shows up in two places:
+ * As a top-level property, sibling to fields like ```id``` and ```created```
+ * As a nested property at ```data.fields.myFoo```
+To avoid having to create a new database column for every field on a resource, we store these fields as part of a json object in the DB. In this case, the column storing the json blob is instance.data. 
+
+In this ```data``` json object, the ```fields``` property is used to store fields that should be exposed as top-level fields on the resource, but ```data``` can have other arbitrary properties as well. For example, the entire contents of [docker inspect](https://docs.docker.com/reference/api/docker_remote_api_v1.16/#inspect-a-container) is store as ```data.dockerInspect``` and is not surfaced as a top-level property on the resource.
