@@ -26,7 +26,7 @@ https://github.com/rancherio/api-spec
 ## Modify an existing resource.
 The cattle resource framework gives you several ways to extend resources. Let's walk through some of them.
 
-### Adding a new property
+### Option 1: Adding a new property &lt;resource name&gt;.json
 Follow these steps to add the property ```myFoo``` to the [container](http://localhost:8080/v1/containers) resource:
 
 1. In Eclipse, open up container.json ($CATTLE_HOME/cattle-resources/content/schema/base/container.json)
@@ -51,14 +51,24 @@ Try it. The minimal fields you need to spin up a container are just name and ima
 If you search for myFoo, you should notice that myFoo shows up in two places:
  * As a top-level property, sibling to fields like ```id``` and ```created```
  * As a nested property at ```data.fields.myFoo```
-To avoid having to create a new database column for every field on a resource, we store these fields as part of a json object in the DB. In this case, the column storing the json blob is instance.data. 
+To avoid having to create a new database column (and regenerating the java interfaces and classes) every time a field needs added to a resource, we store these fields as part of a json object in the DB. In this case, the column storing the json blob is instance.data. 
 
 In this ```data``` json object, the ```fields``` property is used to store fields that should be exposed as top-level fields on the resource, but ```data``` can have other arbitrary properties as well. For example, the entire contents of [docker inspect](https://docs.docker.com/reference/api/docker_remote_api_v1.16/#inspect-a-container) is store as ```data.dockerInspect``` and is not surfaced as a top-level property on the resource.
 
-There are two other ways to add fields to resources, discussed below
-#### &lt;resource&gt;.json.d config directories
+The other two ways to add fields to resources are discussed next.
+
+### Option 2: &lt;resource&gt;.json.d config directories
 This is only a slight variation on the above. In eclipse, open up docker.json ($CATTLE_HOME/cattle-docker-api/src/main/resources/schema/base/container.json.d/docker.json). Had you added myFoo to this file instead, it would have behaved exactly the same as adding it to container.json. Note the &lt;resource&gt;.json.d naming convention. This is based off of the unix and linux ".d" convention for config files. The framework will find directories matching this pattern and add their contents into the appropriate resource definition.
 
 *Why do this?* Vendor-specific plugins. Imagine we supported another container technology that required a field that docker doesn't. We could add that field to $CATTLE_HOME/cattle-**SHINY_NEW_TOY**-api/src/main/resources/schema/base/container.json.d/**arbitrary_filename**.json and that field would get picked up without polluting the base container.json configuration.
 
-#### Database columns 
+### Option 3: Database columns
+You can also add a field to a resource by creating a new database column for it. [This article](/rancherio/rancher/wiki/Model:-Create-Database-Type) explains how to create a new database-backed resource from scratch. You can adapt the instructions to modify an existing resource.
+
+Take the time to try that now. Add myFoo or a similarly named property as column to a table in the cattle database and get it working in the API.
+
+***FAQ:*** When should I choose between options 1, 2, and 3?
+* I dunno.
+
+The default choice should be option 1 (add to &lt;resource&gt;.json)
+
